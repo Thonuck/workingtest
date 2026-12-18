@@ -32,6 +32,32 @@ python run.py
 
 Die Anwendung ist dann unter `http://127.0.0.1:5000` erreichbar.
 
+### React-Oberfläche (Entwicklung)
+
+Die neue React-Oberfläche läuft parallel zu den bestehenden Jinja-Seiten. Sie nutzt
+die Flask-JSON-Endpunkte für Wettbewerbsübersicht und Anmeldung; Verwaltungsseiten
+bleiben bis zu ihrer schrittweisen Migration auf den bisherigen Flask-Routen.
+
+1. **Frontend-Abhängigkeiten installieren und Produktionsdateien bauen:**
+```bash
+npm --prefix frontend install
+npm --prefix frontend run build
+```
+
+2. **Flask starten und die React-Oberfläche öffnen:**
+```bash
+python run.py
+```
+
+Die Oberfläche ist unter `http://127.0.0.1:5000/react/` verfügbar. Für die
+Frontend-Entwicklung kann Vite parallel zu Flask laufen:
+```bash
+npm --prefix frontend run dev
+```
+
+Vite stellt die Oberfläche dann unter `http://127.0.0.1:5173/react/` bereit und
+leitet API- sowie bestehende Flask-Routen an Port 5000 weiter.
+
 ### Fehlerbehebung: Database Schema Fehler
 
 **Problem:** `sqlalchemy.exc.OperationalError: no such column: user.password_hash`

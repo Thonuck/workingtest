@@ -965,6 +965,79 @@ Results:
 
 ---
 
+## React Migration (Incremental)
+
+The React UI is introduced alongside Jinja rather than replacing the backend:
+
+```mermaid
+graph LR
+    Browser["Browser"]
+    React["React + TypeScript<br/>Vite build"]
+    FlaskShell["Flask React shell<br/>/react/*"]
+    Api["Read-only JSON API<br/>/api/v1/*"]
+    Legacy["Existing Jinja blueprints<br/>users, wts, exercises, starters"]
+    Auth["Flask-Login session<br/>and route-level RBAC"]
+    Models["SQLAlchemy models"]
+
+    Browser --> React
+    React --> FlaskShell
+    React --> Api
+    React --> Legacy
+    FlaskShell --> React
+    Api --> Auth
+    Api --> Models
+    Legacy --> Auth
+    Legacy --> Models
+```
+
+### Frontend Structure and Boundaries
+
+| Component | Responsibility |
+|---|---|
+| `frontend/src/App.tsx` | React Router shell, navigation, and session display |
+| `frontend/src/api.ts`, `useApi.ts` | Typed same-origin JSON access, loading and error state |
+| `frontend/src/pages/CompetitionsPage.tsx` | Searchable competition overview and published-result status |
+| `frontend/src/pages/CompetitionDetailsPage.tsx` | Competition facts and links into existing protected workflows |
+| `app/blueprints/api` | Read-only session and competition JSON endpoints |
+| `app/blueprints/react` | Serves the Vite build for `/react/*` routes |
+| `app/static/react` | Generated frontend build output; do not edit by hand |
+
+Flask remains authoritative for authentication, authorization, validation, and
+persistence. The browser uses the existing same-origin Flask session; React hides
+actions that do not apply to a role, but access checks remain in Flask routes.
+Competition CRUD, exercise CRUD, point entry, results publication, and user
+management remain on Jinja routes until their React replacements are migrated and
+tested. Vite proxies `/api` and legacy feature routes to Flask during development.
+
+### React Page and Test Tracking
+
+| React page/site | Route | Data source / handoff | Test coverage |
+|---|---|---|---|
+| Competition overview | `/react/` | `GET /api/v1/competitions`; create action hands off to `/wts/create_wt` | `tests/api/test_competitions_api.py`; `tests/selenium/test_competitions_page.py` |
+| Competition details | `/react/competitions/<id>` | `GET /api/v1/competitions/<id>`; links to existing exercises, starters, and results routes | `tests/api/test_competitions_api.py`; `tests/selenium/test_competition_details_page.py` |
+| Exercise management | `/exercises/wt/<id>` | Existing Jinja route | `tests/selenium/test_exercises_management.robot` (planned) |
+| Point entry | `/exercises/point-entry/<id>` | Existing Jinja route | `tests/selenium/test_point_entry.robot` (planned) |
+| Results | `/exercises/results/<id>` | Existing Jinja route | `tests/selenium/test_results_publication.robot` (planned) |
+
+The exercise list/detail target includes a table with exercise name, description,
+and assigned helper, a confirmation prompt before deletion, and a redirect to the
+exercises list after deletion. The current model and table do not yet have an
+exercise description field, so that field must be added as a separately tested
+schema/API change before migrating exercise management. Existing deletion prompts,
+redirects, and role-based checks remain handled by Flask during this phase.
+
+### JSON API Contracts
+
+| Endpoint | Access | Response |
+|---|---|---|
+| `GET /api/v1/session` | Public | Authentication state and, when signed in, the user ID, username, and role |
+| `GET /api/v1/competitions` | Public | Competition identifiers, names, class, location, ISO date, and published-result flag |
+| `GET /api/v1/competitions/<id>` | Public | One competition record; unknown IDs return a JSON 404 |
+
+Keep the API read-only in this first slice. Add write endpoints only when a specific
+React workflow is migrated, with server-side validation, authorization, and CSRF
+protection covered by tests.
+
 ## Summary
 
 This architecture provides:

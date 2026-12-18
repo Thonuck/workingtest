@@ -3,6 +3,8 @@ __pycache__/
 *.pyo
 .venv/
 *.egg-info/
+frontend/node_modules/
+app/static/react/
 
 # Database files
 *.db
